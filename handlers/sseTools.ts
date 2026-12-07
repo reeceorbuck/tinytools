@@ -37,9 +37,15 @@ export const sseTools: Handlers<{
         connectionLost = false;
         if (source.wasConnected) {
           // The server forgets a client's state when its stream closes, so a
-          // reconnecting page may have missed updates: reload to resync.
+          // reconnecting page may have missed updates: reload to resync. The
+          // navigate handlers would turn a plain reload into a partial one,
+          // which a page without a replace target appends to itself.
           console.log("SSE reconnected, reloading page");
-          globalThis.location.reload();
+          const navigation = (globalThis as { navigation?: Navigation })
+            .navigation;
+          if (navigation) {
+            navigation.reload({ info: { blockIntercept: true } });
+          } else globalThis.location.reload();
         }
         source.wasConnected = true;
       };
