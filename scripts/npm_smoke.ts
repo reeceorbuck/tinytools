@@ -84,12 +84,17 @@ await Deno.writeTextFile(
     },
   }),
 );
+// The app takes hono in the range the package depends on, as an npm user
+// would. The latest hono can be a newer major whose types don't match.
+const { dependencies } = JSON.parse(
+  await Deno.readTextFile(new URL("npm/package.json", root)),
+);
 await must(npm, [
   "install",
   "--no-audit",
   "--no-fund",
   `./${tarball}`,
-  "hono",
+  dependencies?.hono ? `hono@${dependencies.hono}` : "hono",
   "@hono/node-server",
   "tsx",
   "typescript@^7",
