@@ -329,6 +329,16 @@ export class HandlerBundle {
     return [...this.reachable()].map((bundle) => bundle.filename);
   }
 
+  /**
+   * Treat the cached filename taken in production mode as the one on disk,
+   * and hash the bundle afresh, as a lazy build would. Used when a build
+   * stops trusting the cache it loaded.
+   */
+  forgetTrustedFilename(): void {
+    this.#writtenFilename ??= this.#filename;
+    this.#filename = undefined;
+  }
+
   /** Drop the memoised filename so the next access rehashes the import graph. */
   invalidate(): void {
     this.#filename = undefined;

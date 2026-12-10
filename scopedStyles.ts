@@ -242,6 +242,8 @@ export interface ScopedStyleEntry {
   buildCssLayerContent(): string;
   buildCssContent(): string;
   revalidate(): Promise<boolean>;
+  /** Take the filename the content hashes to, ignoring the cache. */
+  rehashFromContent(): boolean;
 }
 
 /** Every scoped style, keyed by its generated filename (class name). */
@@ -469,6 +471,14 @@ export class ScopedStyleImpl {
     }
 
     return filenameChanged;
+  }
+
+  /**
+   * Take the filename this style's content hashes to, as a lazy build does
+   * on construction. Used when a build stops trusting the cache it loaded.
+   */
+  rehashFromContent(): boolean {
+    return this._revalidateSelf(true);
   }
 
   /** Inner revalidate step for just this style. */

@@ -341,6 +341,24 @@ export async function buildScriptFiles(options: BuildOptions = {}) {
     await tools.ensureDefined();
   }
 
+  // A build started without --lazy imported the app trusting the cache, so
+  // every style and handler bundle took its cached name, and a source edited
+  // since would keep its stale file. A build is what refreshes that cache:
+  // hash everything from its content, as a lazy build does.
+  if (cache.stopTrusting()) {
+    for (const style of [...scopedStylesRegistry.values()]) {
+      style.rehashFromContent();
+    }
+    for (const bundle of handlerBundles) bundle.forgetTrustedFilename();
+    for (const tools of registeredClientTools) {
+      const { oldBundleFilename, newBundleFilename } = tools
+        .refreshStyleAssetMappings();
+      if (oldBundleFilename && oldBundleFilename !== newBundleFilename) {
+        styleBundleRegistry.delete(oldBundleFilename);
+      }
+    }
+  }
+
   // --- Revalidation phase (skip in fresh mode — filenames are already determined) ---
   performance.mark("buildScriptFiles:revalidateStart");
   if (!fresh) {

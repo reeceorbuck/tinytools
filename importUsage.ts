@@ -52,13 +52,16 @@ const sites = new Map<string, SiteRecord>();
 const ownFiles = [
   import.meta.url,
   import.meta.url.replace(/importUsage(\.[jt]s)$/, "clientTools$1"),
-];
+].map((file) => file.toLowerCase());
 
 /** The location of the code calling `tiny.imports()`, if the stack shows it. */
 export function importCallSite(): string | undefined {
   const lines = new Error().stack?.split("\n").slice(1) ?? [];
   for (const line of lines) {
-    if (ownFiles.some((file) => line.includes(file))) continue;
+    // Windows stacks can spell a path in another case than import.meta.url
+    // (Deno has reported `C:/users/...` for `C:/Users/...`).
+    const lower = line.toLowerCase();
+    if (ownFiles.some((file) => lower.includes(file))) continue;
     // A URL, or the plain path some runtimes and loaders (tsx) report.
     const match =
       /(?:\(|at )((?:(?:file|https?|jsr):[^\s()]+|[A-Za-z]:\\[^()]+|\/[^()]+):\d+:\d+)\)?\s*$/

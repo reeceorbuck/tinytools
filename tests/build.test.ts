@@ -1879,3 +1879,112 @@ Deno.test({
   sanitizeOps: false,
   sanitizeResources: false,
 });
+
+// ============================================================================
+// Test Suite: a build started without --lazy
+// ============================================================================
+
+Deno.test({
+  name:
+    "a build without --lazy rebuilds styles and handlers edited since the last build",
+  async fn() {
+    const directory = `${TEST_PUBLIC_DIR}/trusted-build`;
+    await Deno.remove(directory, { recursive: true }).catch(() => {});
+    await Deno.mkdir(directory, { recursive: true });
+    /** The app's one source file, as it stands at `version`. */
+    const writeApp = (color: string, greeting: string) =>
+      Deno.writeTextFile(
+        `${directory}/app.ts`,
+        `import { Handlers, Styles } from "../../clientTools.ts";
+import { css } from "../../scopedStyles.ts";
+new Styles(import.meta.url, { card: css\`color: ${color};\` });
+new Handlers(import.meta.url, {
+  greet(this: HTMLElement) {
+    this.textContent = "${greeting}";
+  },
+});
+`,
+      );
+    await Deno.writeTextFile(
+      `${directory}/build.ts`,
+      `import "./app.ts";
+import { buildScriptFiles } from "../../build.ts";
+await buildScriptFiles();
+`,
+    );
+    /** Build the app the way a production start does: no flag. */
+    const build = async () => {
+      const result = await new Deno.Command(Deno.execPath(), {
+        args: ["run", "--no-lock", "-A", "build.ts"],
+        cwd: directory,
+        stdout: "piped",
+        stderr: "piped",
+      }).output();
+      const output = new TextDecoder().decode(result.stdout) +
+        new TextDecoder().decode(result.stderr);
+      assertEquals(result.code, 0, output);
+      return output;
+    };
+    /** Every file the build wrote to `dir`, joined. */
+    const contents = async (dir: string) => {
+      const texts: string[] = [];
+      for (const name of await listFiles(`${directory}/public/${dir}`)) {
+        texts.push(
+          await Deno.readTextFile(`${directory}/public/${dir}/${name}`),
+        );
+      }
+      return texts.join("\n");
+    };
+    try {
+      await writeApp("red", "first");
+      // No cache yet: this one falls back to lazy mode and writes it.
+      await build();
+      const first = await contents("styles");
+      assertEquals(first.includes("color: red"), true, first);
+
+      await writeApp("blue", "second");
+      const output = await build();
+      // The second run starts trusting the cache the first one wrote.
+      assertEquals(output.includes("prod mode active"), true, output);
+      const styles = await contents("styles");
+      assertEquals(styles.includes("color: blue"), true, styles);
+      assertEquals(styles.includes("color: red"), false, styles);
+      const handlerCode = await contents("handlers");
+      assertEquals(handlerCode.includes("second"), true);
+      assertEquals(handlerCode.includes("first"), false);
+
+      // The cache now names the rebuilt files, for the server to trust.
+      const saved = JSON.parse(
+        await Deno.readTextFile(`${directory}/.cache/clientToolsCache.json`),
+      );
+      const entry = Object.entries(saved.files).find(([file]) =>
+        file.endsWith("app.ts")
+      )?.[1] as {
+        handlers: Record<string, string[]>;
+        styles: Record<string, string[]>;
+      };
+      assertExists(entry);
+      const [cardFile] = entry.styles.card;
+      assertEquals(
+        styles.includes(`.${cardFile})`),
+        true,
+        `${cardFile} not in ${styles}`,
+      );
+      const handlerNames = await listFiles(`${directory}/public/handlers`);
+      // Indexes without a bundle are left as null.
+      const bundleNames = entry.handlers["#bundle"].filter(Boolean);
+      assertEquals(bundleNames.length > 0, true);
+      for (const name of bundleNames) {
+        assertEquals(
+          handlerNames.includes(`${name}.js`),
+          true,
+          `${name} not in ${handlerNames}`,
+        );
+      }
+    } finally {
+      await Deno.remove(directory, { recursive: true }).catch(() => {});
+    }
+  },
+  sanitizeOps: false,
+  sanitizeResources: false,
+});

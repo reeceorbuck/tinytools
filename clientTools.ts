@@ -634,6 +634,18 @@ class ClientToolsCacheManager {
     }
   }
 
+  /**
+   * Stop trusting the loaded cache, as a build must: the app was imported in
+   * production mode, so its styles and handler bundles took their cached
+   * names, which are stale for any source edited since. Returns whether the
+   * cache was trusted until now.
+   */
+  stopTrusting(): boolean {
+    if (!this.trustCache) return false;
+    (this as { trustCache: boolean }).trustCache = false;
+    return true;
+  }
+
   /** Clear cached hash-dependent filenames after hash config changes. */
   resetHashDependentState(): void {
     this.files = {};
