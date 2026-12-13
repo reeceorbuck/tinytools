@@ -196,8 +196,11 @@ Deno.test("a library list of Rows is the body of the page's table", async () => 
     table,
     '<td><button type="button" class="dismissButton_',
   );
-  // No scoped class on the body or rows, which would stop the page's styles.
+  // No scoped class of the list's on the body or rows; the rows are the
+  // page's markup, not component roots, so a class given to the list reaches
+  // them.
   assertEquals(/<(tbody|tr) class=/.test(table), false);
+  assertEquals(/<tr[^>]* data-tc=/.test(table), false);
   assertStringIncludes(button, 'aria-label="Add a cost"');
   assertStringIncludes(button, ">+</button>");
   assertEquals(linkOf(table), linkOf(button));

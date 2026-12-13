@@ -75,7 +75,12 @@ import {
   type Trigger,
 } from "../../mod.ts";
 import { css } from "../../scopedStyles.ts";
-import { intrinsicTagName, templateRootTags } from "../../componentScope.ts";
+import {
+  COMPONENT_ROOT_ATTRIBUTE,
+  intrinsicTagName,
+  templateRootTags,
+  transparent,
+} from "../../componentScope.ts";
 import type { SortedEvent } from "../../handlers/dragSortTools.ts";
 import { dragSortTools } from "../../handlers/dragSortTools.ts";
 
@@ -235,6 +240,9 @@ const listHandlers = new tiny.Handlers(async () => {
       if (!this.listAnnouncer) {
         const output = document.createElement("output");
         output.className = this.dataset.announcerClass ?? "";
+        // A part of the list's, though it sits beside it: like a rendered
+        // part's root, the page's styles stop at it.
+        output.setAttribute("data-tc", "ListAnnouncer");
         output.setAttribute("aria-live", "polite");
         (this.closest("table") ?? this).after(output);
         this.listAnnouncer = output;
@@ -305,6 +313,8 @@ const listHandlers = new tiny.Handlers(async () => {
           const button = document.createElement("button");
           button.type = "button";
           button.className = this.dataset.dismissClass ?? "";
+          // The list's own, like a rendered item's × (see dismissButton).
+          button.setAttribute("data-tc", "ListDismiss");
           button.setAttribute("data-dismiss", "");
           button.setAttribute(
             "aria-label",
@@ -471,7 +481,10 @@ function itemAttributes(props: ListItemProps, reorderable: boolean) {
   };
 }
 
-/** An item's × button. */
+/**
+ * An item's × button. It is the list's own, even in a row that is the
+ * caller's markup, so like a part's root it ends the page's styles.
+ */
 function dismissButton(props: ListItemProps, className: string) {
   const name = labelOf(props);
   return (
@@ -481,6 +494,7 @@ function dismissButton(props: ListItemProps, className: string) {
       data-dismiss=""
       aria-label={name ? `Dismiss ${name}` : "Dismiss"}
       title="Dismiss"
+      {...{ [COMPONENT_ROOT_ATTRIBUTE]: "ListDismiss" }}
     >
       ×
     </button>
@@ -508,8 +522,9 @@ export async function ListItem(
 
 /**
  * One row of a `List` that is a table body: a `<tr>` of the cells it holds,
- * and a cell with a × button when `dismissable`. It carries no class, so
- * the page's table styles reach it.
+ * and a cell with a × button when `dismissable`. It carries no class and is
+ * the caller's markup, not a component root, so the rules of a class given to
+ * the list reach it and its cells; only its × button is the list's own.
  */
 export async function ListRow(
   props: ListItemProps,
@@ -525,6 +540,7 @@ export async function ListRow(
     </tr>
   );
 }
+transparent(ListRow);
 
 /** What `AddItem` and `AddButton` take; `dismissable` is for what they add. */
 type AddProps = { label?: string; dismissable?: boolean };
@@ -614,7 +630,8 @@ export const ListComponents: Components<{
       const items = (
         <ListProvider value={{ reorderable }}>{props.children}</ListProvider>
       );
-      // A table body and a plain list are the page's to style.
+      // A table body and a plain list have no look of their own: the page
+      // gives them one with a class, whose rules reach their items.
       switch (as) {
         case "div":
           return <div class={props.class} {...attributes}>{items}</div>;

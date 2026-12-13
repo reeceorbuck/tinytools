@@ -112,19 +112,30 @@ Deno.test("component scope - markAsComponent marks directly-called output", asyn
   assertEquals(await render(await direct()), '<main data-tc="Shell">hi</main>');
 });
 
-Deno.test("component scope - toComponent styles end at component roots, not .sb", () => {
+Deno.test("component scope - plain styles end at component roots, not .sb", () => {
   const tools = new Styles("file:///tests/component-scope.ts", {
-    panel: setCustomScope.toComponent(css`
+    panel: css`
       color: red;
       p {
         color: blue;
       }
-    `),
+    `,
   });
   const content = tools._styles.get("panel")?.buildCssContent() ?? "";
   assertStringIncludes(content, "@layer normal");
   assertStringIncludes(content, "to ([data-tc], [data-scope-boundary~=");
   assertEquals(content.includes(".sb"), false);
+});
+
+Deno.test("component scope - toBoundary styles end at the next styled element", () => {
+  const tools = new Styles("file:///tests/component-scope-boundary.ts", {
+    panel: setCustomScope.toBoundary(css`
+      color: red;
+    `),
+  });
+  const content = tools._styles.get("panel")?.buildCssContent() ?? "";
+  assertStringIncludes(content, "to (.sb, [data-scope-boundary~=");
+  assertEquals(content.includes("[data-tc]"), false);
 });
 
 // `"jsx": "precompile"` emits jsxTemplate calls for plain elements.

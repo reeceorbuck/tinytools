@@ -260,16 +260,6 @@ const paletteStyles = new tiny.Styles({
       padding: 0.375rem;
       overflow-y: auto;
     }
-    [role="group"] + [role="group"] {
-      margin-top: 0.375rem;
-    }
-    [data-heading] {
-      padding: 0.375rem 0.625rem 0.25rem;
-      color: var(--palette-muted, light-dark(oklch(55.1% 0.023 264.4), oklch(64.9%
-        0.023 264.4)));
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
     [data-empty] {
       margin: 0;
       padding: 1.5rem;
@@ -279,6 +269,21 @@ const paletteStyles = new tiny.Styles({
     }
     [hidden] {
       display: none !important;
+    }
+  `,
+  group: css`
+    [role="group"] + & {
+      margin-top: 0.375rem;
+    }
+    &[hidden] {
+      display: none !important;
+    }
+    [data-heading] {
+      padding: 0.375rem 0.625rem 0.25rem;
+      color: var(--palette-muted, light-dark(oklch(55.1% 0.023 264.4), oklch(64.9%
+        0.023 264.4)));
+      font-size: 0.75rem;
+      font-weight: 600;
     }
   `,
   item: css`
@@ -390,7 +395,7 @@ export const CommandPaletteComponents: Components<{
         </dialog>
       ),
       Group: (props: GroupProps) => (
-        <div role="group" aria-label={props.heading}>
+        <div role="group" aria-label={props.heading} class={styled.group}>
           <div data-heading aria-hidden="true">{props.heading}</div>
           {props.children}
         </div>

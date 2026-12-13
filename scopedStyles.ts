@@ -4,9 +4,10 @@
  * A `tiny.Styles` collection turns each `css` block into a {@link ScopedStyleImpl}
  * whose generated class name is a content hash. The CSS is emitted inside an
  * `@scope` rule so a style only reaches the elements below the one carrying
- * its class, stopping at the next scope boundary. This module holds the style
- * registries and the scope helpers (`setCustomScope`); bundling lives in
- * `clientTools.ts` and `build.ts`.
+ * its class: by default every element its component renders, stopping at the
+ * root of any child component. This module holds the style registries and the
+ * scope helpers (`setCustomScope`); bundling lives in `clientTools.ts` and
+ * `build.ts`.
  *
  * @module
  */
@@ -68,7 +69,11 @@ export interface ScopedStyleDefinition {
 
 export type ScopedStyleInput = string | ScopedStyleDefinition;
 
-const defaultScopeConfig: ScopedStyleScopeConfig = { mode: "boundary" };
+/**
+ * A plain `css` block reaches every element its component renders and stops
+ * at the root of any child component (`[data-tc]`).
+ */
+const defaultScopeConfig: ScopedStyleScopeConfig = { mode: "component" };
 
 export function normalizeCssWhitespace(cssContent: string): string {
   return cssContent.replace(/\s+/g, " ").trim();
@@ -135,9 +140,10 @@ export function unscoped(
 }
 
 /**
- * Wraps CSS with a scope other than the default boundary: `toSelectors`,
- * `toComponent`, `toBoundary`, `direct` (content emitted directly inside
- * `@scope`) or `unscoped`.
+ * Wraps CSS with a scope other than the default (the rendering component's
+ * own markup): `toSelectors`, `toBoundary`, `direct` (content emitted
+ * directly inside `@scope`) or `unscoped`. `toComponent` spells the default
+ * out, to pass options such as a layer.
  */
 export const setCustomScope: {
   toSelectors: typeof scopedTo;
@@ -157,9 +163,10 @@ export const setCustomScope: {
 } = {
   toSelectors: scopedTo,
   /**
-   * Scope to the rendering component: the style reaches through every
-   * element the component renders, including other styled elements, and
-   * stops at the root of any child component.
+   * The default scope, spelled out: the style reaches every element the
+   * component renders, including other styled elements, and stops at the
+   * root of any child component. A plain `css` block is the same; use this
+   * to pass options such as a layer.
    */
   toComponent(
     cssContent: string,
@@ -171,6 +178,11 @@ export const setCustomScope: {
       options,
     );
   },
+  /**
+   * Scope to the next styled element: the style stops at any element with a
+   * style of its own (`.sb`), in the same component or a child one, as well
+   * as at a child component's root.
+   */
   toBoundary(
     cssContent: string,
     options: ScopedStyleOptions = {},
@@ -181,13 +193,17 @@ export const setCustomScope: {
       options,
     );
   },
+  /**
+   * The default scope, with the content emitted directly inside `@scope`
+   * rather than wrapped in `:scope { … }`, for at-rules such as `@keyframes`.
+   */
   direct(
     cssContent: string,
     options: ScopedStyleOptions = {},
   ): ScopedStyleDefinition {
     return createScopedStyleDefinition(
       cssContent,
-      { mode: "boundary" },
+      { mode: "component" },
       options,
       "direct",
     );

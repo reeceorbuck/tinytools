@@ -9,7 +9,7 @@ import {
   unscoped,
 } from "../scopedStyles.ts";
 
-Deno.test("scoped styles - plain css uses boundary default", () => {
+Deno.test("scoped styles - plain css ends at component roots by default", () => {
   const tools = new Styles("file:///tests/scoped-default.ts", {
     panel: css`
       color: red;
@@ -19,7 +19,8 @@ Deno.test("scoped styles - plain css uses boundary default", () => {
   const style = tools._styles.get("panel");
   const content = style?.buildCssContent() ?? "";
   assertEquals(content.includes("@layer normal"), true);
-  assertEquals(content.includes(`.${SCOPE_BOUNDARY_CLASS}`), true);
+  assertEquals(content.includes("to ([data-tc], [data-scope-boundary~="), true);
+  assertEquals(content.includes(`.${SCOPE_BOUNDARY_CLASS}`), false);
   assertEquals(content.includes('[data-scope-boundary~="panel_'), true);
   assertEquals(content.includes('[data-scope-boundary~="global"]'), true);
 });
@@ -149,6 +150,7 @@ Deno.test("scoped styles - direct emits content directly inside @scope", () => {
   const content = tools._styles.get("animations")?.buildCssContent() ?? "";
   assertEquals(content.includes("@layer normal"), true);
   assertEquals(content.includes("@scope (."), true);
+  assertEquals(content.includes("to ([data-tc], "), true);
   assertEquals(content.includes("{@keyframes appear"), true);
   assertEquals(content.includes(":scope {@keyframes appear"), false);
 });

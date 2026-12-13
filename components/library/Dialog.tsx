@@ -24,7 +24,7 @@
  * ```
  *
  * `Confirm` is the caller's markup, not a component boundary, so the page's
- * styles keep reaching the button it wraps.
+ * styles keep reaching the button it wraps, and its dialog's answers.
  *
  * A `Panel` closes on Escape, on its `Close`, on a click on its backdrop
  * and when a form inside it submits (unless the submit was prevented, or the

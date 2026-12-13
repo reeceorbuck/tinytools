@@ -189,6 +189,13 @@ const selectionStyles = new tiny.Styles({
       font-weight: 600;
     }
   `,
+  // The same look as the bar's own outputs, for a Count placed in it.
+  count: css`
+    [role="toolbar"] > & {
+      margin-right: auto;
+      font-weight: 600;
+    }
+  `,
 });
 
 /** The signals a selection exposes. */
@@ -289,6 +296,7 @@ export const SelectionComponents: Components<{
       ),
       Count: (
         <output
+          class={styled.count}
           aria-live="polite"
           onConnect={[fn.signals.subscribe(signal.summary), fn.fireSelfSignal]}
           onSignal={fn.setTextContent}

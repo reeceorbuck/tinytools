@@ -368,39 +368,45 @@ const comboboxStyles = new tiny.Styles({
         264.7)));
       box-shadow: 0 8px 24px oklch(21% 0.032 264.7 / 0.16);
     }
-    [role="option"] {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.4rem 0.6rem;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    [role="option"][data-active] {
-      background: var(--combobox-active, light-dark(oklch(97.9% 0.021 166.1),
-        oklch(22.1% 0.016 166.1)));
-    }
-    [role="option"][aria-selected="true"] {
-      font-weight: 600;
-    }
-    [role="option"][aria-selected="true"]::after {
-      content: "✓";
-      margin-left: auto;
-    }
-    [role="option"][aria-disabled="true"] {
-      opacity: 0.5;
-      cursor: default;
-    }
-    [role="option"] small,
-    [data-empty] {
-      color: var(--combobox-muted, light-dark(oklch(55.1% 0.023 264.4), oklch(64.9%
-        0.023 264.4)));
-    }
     [data-empty] {
       margin: 0;
       padding: 0.75rem;
       text-align: center;
+      color: var(--combobox-muted, light-dark(oklch(55.1% 0.023 264.4), oklch(64.9%
+        0.023 264.4)));
     }
+    [hidden] {
+      display: none !important;
+    }
+  `,
+  option: css`
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &[data-active] {
+      background: var(--combobox-active, light-dark(oklch(97.9% 0.021 166.1),
+        oklch(22.1% 0.016 166.1)));
+    }
+    &[aria-selected="true"] {
+      font-weight: 600;
+    }
+    &[aria-selected="true"]::after {
+      content: "✓";
+      margin-left: auto;
+    }
+    &[aria-disabled="true"] {
+      opacity: 0.5;
+      cursor: default;
+    }
+    small {
+      color: var(--combobox-muted, light-dark(oklch(55.1% 0.023 264.4), oklch(64.9%
+        0.023 264.4)));
+    }
+    &[hidden],
     [hidden] {
       display: none !important;
     }
@@ -490,6 +496,7 @@ export const ComboboxComponents: Components<{
       Option: (props: OptionProps) => (
         <div
           role="option"
+          class={styled.option}
           data-value={String(props.value)}
           data-keywords={props.keywords}
           data-label={props.label}

@@ -1030,9 +1030,10 @@ Deno.test({
     const content = await readFileOrNull(`${TEST_STYLES_DIR}/${styleFile}`);
     assertExists(content);
 
-    // Should contain @scope with :scope wrapper and boundary selector
+    // Should contain @scope with :scope wrapper, ending at component roots
     assertEquals(content!.includes("@scope"), true);
-    assertEquals(content!.includes(`to (.${SCOPE_BOUNDARY_CLASS}, `), true);
+    assertEquals(content!.includes("to ([data-tc], "), true);
+    assertEquals(content!.includes(`.${SCOPE_BOUNDARY_CLASS}`), false);
     assertEquals(
       content!.includes('[data-scope-boundary~="scopedStyle_'),
       true,

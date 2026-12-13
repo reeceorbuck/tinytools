@@ -2,10 +2,9 @@
  * Component scope markers for @tinytools/hono-tools
  *
  * The JSX runtime wraps every function component so the element(s) it
- * returns carry a `data-tc` attribute. Component-scoped styles use that
- * attribute as the lower edge of their `@scope` donut, so a component's
- * styles reach through its own markup but stop at the root of any child
- * component.
+ * returns carry a `data-tc` attribute. Styles use that attribute as the
+ * lower edge of their `@scope` donut by default, so a component's styles
+ * reach through its own markup but stop at the root of any child component.
  *
  * @module
  */
@@ -55,8 +54,7 @@ const wrappedComponents = new WeakMap<AnyFunction, AnyFunction>();
 
 /**
  * Opt a component out of component scoping. Its output is treated as part of
- * the caller's markup, so the caller's component-scoped styles keep reaching
- * into it. Used for framework wrappers such as partials and suspense.
+ * the caller's markup, so the caller's styles keep reaching into it. Used for framework wrappers such as partials and suspense.
  */
 export function transparent<T extends AnyFunction>(component: T): T {
   (component as unknown as Record<symbol, boolean>)[TRANSPARENT] = true;
