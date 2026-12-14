@@ -1807,6 +1807,11 @@ export class ClientToolsClass<
     );
   }
 
+  /** Whether this collection's deferred definition has started but not finished. */
+  get _definitionInProgress(): boolean {
+    return !this._definitionReady && this._definitionPromise !== undefined;
+  }
+
   async ensureDefined(): Promise<void> {
     if (this._definitionReady) return;
     const context = handlerDefinitionScope.getStore();
@@ -3508,6 +3513,29 @@ async function renderToMarkup(child: unknown): Promise<string> {
 const MINTED_LINK = / tt-link="[^"]*=link-[0-9a-f]{16}/;
 
 /**
+ * `markup` with each minted link id replaced by one counted from 1, in order
+ * of appearance. A template's markup is part of its bundle's content, and so
+ * of its filename, which every process must compute alike: a build and the
+ * server after it. Random ids gave each process its own name. Every clone
+ * swaps these for fresh ids anyway (see `templateCloneSource`).
+ */
+function stableLinkIds(markup: string): string {
+  const ids = new Map<string, string>();
+  return markup.replace(
+    / tt-link="[^"]*"/g,
+    (attribute) =>
+      attribute.replace(/=link-[0-9a-f]{16}/g, (id) => {
+        let stable = ids.get(id);
+        if (!stable) {
+          stable = `=link-${(ids.size + 1).toString(16).padStart(16, "0")}`;
+          ids.set(id, stable);
+        }
+        return stable;
+      }),
+  );
+}
+
+/**
  * The browser source of one clone function. `markup` is spliced in as a
  * string literal, so the function has no free variables and runs unchanged
  * on the server, where it returns the markup. Params are text: escaped, so
@@ -3694,15 +3722,17 @@ class TemplatesClass extends ClientToolsClass<Empty, Empty, Empty> {
         // Rendered outside any request, so `tiny.imports()` gives real
         // references and records the assets they resolve to here; the owner
         // still counts as the caller for circular definition checks.
-        const markup = await withNoContextToolUsageTracker(
-          tracker,
-          () =>
-            requestFreeContext(() =>
-              handlerDefinitionScope.run(
-                { ...scope, active: false, rendering: true },
-                () => renderToMarkup(define()),
-              )
-            ),
+        const markup = stableLinkIds(
+          await withNoContextToolUsageTracker(
+            tracker,
+            () =>
+              requestFreeContext(() =>
+                handlerDefinitionScope.run(
+                  { ...scope, active: false, rendering: true },
+                  () => renderToMarkup(define()),
+                )
+              ),
+          ),
         );
         const rendered: RenderedTemplate = {
           markup,

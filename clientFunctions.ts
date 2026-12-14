@@ -140,6 +140,16 @@ const BUNDLE_CACHE_KEY = "#bundle";
 /** `identity` string -> hash. Avoids rehashing unchanged sources every request. */
 const identityHashes = new Map<string, string>();
 
+/**
+ * Bumped whenever a bundle's functions or dependencies change. A filename is
+ * a hash over the bundle's whole import graph, so one memoised before the
+ * graph last changed may be stale: a bundle hashed before a deferred
+ * collection it references was defined, say. Such a filename is recomputed
+ * on its next use, so every process names a bundle from the finished graph,
+ * whatever order it defined things in.
+ */
+let handlerGraphVersion = 0;
+
 function hashIdentity(identity: string): string {
   let hash = identityHashes.get(identity);
   if (!hash) identityHashes.set(identity, hash = generateFullHash(identity));
@@ -230,6 +240,8 @@ export class HandlerBundle {
   readonly members?: string;
   #explicitDependencies?: Map<string, ClientFunctionImpl>;
   #filename: string | undefined;
+  /** `handlerGraphVersion` when `#filename` was computed. */
+  #filenameVersion = -1;
   /** Last filename written to disk, starting from the persisted cache entry. */
   #writtenFilename: string | undefined;
 
@@ -252,8 +264,10 @@ export class HandlerBundle {
         BUNDLE_CACHE_KEY,
         this.index,
       );
-      if (cache.trustCache) this.#filename = cached;
-      else this.#writtenFilename = cached;
+      if (cache.trustCache) {
+        this.#filename = cached;
+        this.#filenameVersion = handlerGraphVersion;
+      } else this.#writtenFilename = cached;
     }
   }
 
@@ -261,6 +275,7 @@ export class HandlerBundle {
     const impl = new ClientFunctionImpl(name, fn, this);
     this.functions.set(name, impl);
     this.#filename = undefined;
+    handlerGraphVersion++;
     return impl;
   }
 
@@ -302,6 +317,7 @@ export class HandlerBundle {
       if (!live.has(key)) this.#explicitDependencies.delete(key);
     }
     this.#filename = undefined;
+    handlerGraphVersion++;
   }
 
   /** Everything that determines this bundle's own emitted source. */
@@ -319,7 +335,14 @@ export class HandlerBundle {
   }
 
   get filename(): string {
-    const filename = this.#filename ??= this.#computeFilename();
+    if (
+      this.#filename === undefined ||
+      this.#filenameVersion !== handlerGraphVersion
+    ) {
+      this.#filename = this.#computeFilename();
+      this.#filenameVersion = handlerGraphVersion;
+    }
+    const filename = this.#filename;
     bundlesByFilename.set(filename, this);
     return filename;
   }

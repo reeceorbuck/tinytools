@@ -46,6 +46,7 @@ import {
   lifecycleRuntimeScript,
 } from "./lifecycleElement.ts";
 import { NewPartial } from "./components/NewPartial.tsx";
+import { ensureTrustedBuild, writeMissingHandler } from "./trustedBuild.ts";
 import { signalRuntimeFiles } from "./signalModules.ts";
 import { eventHandlerBody } from "./eventAttributes.ts";
 
@@ -120,6 +121,12 @@ export type ClientToolsOptions = {
   /** Runtime-specific static serving adapter; auto-detected when omitted. */
   // deno-lint-ignore no-explicit-any
   serveStatic?: (options: any) => MiddlewareHandler;
+  /**
+   * In production mode (no `--lazy`), check before the first request that
+   * every handler and style file this server will name exists, and fall back
+   * to lazy mode when any is missing. Defaults to true.
+   */
+  trustedBuildCheck?: boolean;
 };
 
 function createCspMiddleware(): MiddlewareHandler {
@@ -257,6 +264,10 @@ function createCoreMiddleware(
   let staticMiddleware: MiddlewareHandler | undefined;
   return [
     (_context, next) => outsideHandlerDefinitions(next),
+    async (_context, next) => {
+      if (options.trustedBuildCheck !== false) await ensureTrustedBuild();
+      return await next();
+    },
     ...(options.csp === false ? [] : [createCspMiddleware()]),
     async (context, next) => {
       const runtimeFile = lifecycleRuntimeFiles.get(context.req.path) ??
@@ -283,6 +294,11 @@ function createCoreMiddleware(
         );
         context.header("Cache-Control", "public, max-age=31536000, immutable");
         return context.body(content);
+      }
+      // A handler bundle first named on a request (so never checked by
+      // `ensureTrustedBuild`) is written when a page first asks for it.
+      if (context.req.path.startsWith("/handlers/")) {
+        await writeMissingHandler(context.req.path);
       }
       if (!staticMiddleware) {
         const serveStatic = options.serveStatic ?? await detectServeStatic();

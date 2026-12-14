@@ -46,6 +46,8 @@ export {
   type StaticSiteOptions,
   type StaticSiteResult,
 } from "./staticSite.ts";
+export { checkTrustedBuild, type TrustedBuildCheck } from "./trustedBuild.ts";
+import { stopTrustingCache } from "./trustedBuild.ts";
 
 const STYLE_LAYER_ORDER: ScopedStyleLayer[] = [
   "global",
@@ -336,27 +338,17 @@ export async function buildScriptFiles(options: BuildOptions = {}) {
   performance.mark("startup:buildScriptFilesStart");
   performance.mark("buildScriptFiles:begin");
 
-  await registerSignalTextTools();
-  for (const tools of registeredClientTools) {
-    await tools.ensureDefined();
-  }
-
   // A build started without --lazy imported the app trusting the cache, so
   // every style and handler bundle took its cached name, and a source edited
   // since would keep its stale file. A build is what refreshes that cache:
-  // hash everything from its content, as a lazy build does.
-  if (cache.stopTrusting()) {
-    for (const style of [...scopedStylesRegistry.values()]) {
-      style.rehashFromContent();
-    }
-    for (const bundle of handlerBundles) bundle.forgetTrustedFilename();
-    for (const tools of registeredClientTools) {
-      const { oldBundleFilename, newBundleFilename } = tools
-        .refreshStyleAssetMappings();
-      if (oldBundleFilename && oldBundleFilename !== newBundleFilename) {
-        styleBundleRegistry.delete(oldBundleFilename);
-      }
-    }
+  // hash everything from its content, as a lazy build does. This comes before
+  // any deferred collection is defined, so a template rendered below takes
+  // its styles' new names, not the cached ones.
+  stopTrustingCache();
+
+  await registerSignalTextTools();
+  for (const tools of registeredClientTools) {
+    await tools.ensureDefined();
   }
 
   // --- Revalidation phase (skip in fresh mode — filenames are already determined) ---
