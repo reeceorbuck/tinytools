@@ -67,6 +67,7 @@
       "sendUpdates.tsx",
       "sse.ts",
       "startupPerformanceSummary.ts",
+      "trustedBuild.ts",
       "components/**/*.ts",
       "components/**/*.tsx",
       "handlers/**/*.ts",
